@@ -275,3 +275,11 @@ h3 { margin: 0 0 0.4rem; font-size: 1.15rem; letter-spacing: -0.01em; }
   .lead { font-size: 1.1rem; }
   .site-header nav { gap: 0.9rem; }
 }
+
+/* Arsenal landing page */
+.eyebrow { margin: 0 auto 1.25rem; color: var(--accent); font-size: 0.95rem; font-weight: 600; }
+.video { display: block; max-width: 48rem; margin: 2.5rem auto 0; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow); }
+.video img { display: block; width: 100%; height: auto; }
+.steps-text { max-width: 44rem; margin: 0 auto; }
+.steps-text pre { margin: 0 0 1.25rem; padding: 1rem 1.25rem; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); line-height: 1.5; }
+.steps-text p { color: var(--muted); }
