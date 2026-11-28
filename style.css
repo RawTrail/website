@@ -283,3 +283,6 @@ h3 { margin: 0 0 0.4rem; font-size: 1.15rem; letter-spacing: -0.01em; }
 .steps-text { max-width: 44rem; margin: 0 auto; }
 .steps-text pre { margin: 0 0 1.25rem; padding: 1rem 1.25rem; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); line-height: 1.5; }
 .steps-text p { color: var(--muted); }
+.steps-text ul.plain { margin: 0; padding-left: 1.2rem; color: var(--muted); }
+.steps-text ul.plain li { margin-bottom: 0.75rem; }
+.steps-text ul.plain b { color: var(--text); }
