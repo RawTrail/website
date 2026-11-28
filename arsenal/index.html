@@ -36,7 +36,7 @@
   <section class="hero wrap">
     <p class="eyebrow">Black Hat Europe 2026 Arsenal &middot; Wednesday 9 December, 14:30 to 15:50 &middot; Business Hall, Station 4</p>
     <h1>The agent's log next to what the Mac saw.</h1>
-    <p class="lead">Claude Code's transcript lists the tool calls it made. RawTrail records what those calls started, through macOS Endpoint Security, and puts the two side by side. In the 3-minute demo, the agent ran 3 commands and the Mac ran 81 processes. One of them went looking for an SSH deploy key.</p>
+    <p class="lead">Claude Code's transcript lists the tool calls it made. RawTrail records what those calls started, from macOS Endpoint Security and a network extension, and puts the two side by side. In the 3-minute demo, the agent ran 3 commands and the Mac ran 81 processes. One of them went looking for an SSH deploy key.</p>
     <p class="actions">
       <a class="button primary" href="https://www.youtube.com/watch?v=XZ2LVcl8Uys">Watch the 3-minute demo</a>
       <a class="button" href="https://github.com/RawTrail/RawTrail">Star it on GitHub</a>
@@ -47,13 +47,13 @@
 
 <main>
   <section class="wrap">
-    <h2>Try it in one command</h2>
+    <h2>Try the demo</h2>
     <p class="section-sub">The demo runs the server, UI and detection pipeline in Docker on any machine, with sessions recorded on real Macs. It shows recorded activity, not live capture.</p>
     <div class="steps-text">
       <pre><code>git clone https://github.com/rawtrail/rawtrail.git
 cd rawtrail
 docker compose -f docker-compose.demo.yml up</code></pre>
-      <p>Open <code>https://localhost:8088/ui/</code>, accept the self-signed certificate warning, and sign in with <code>demo@rawtrail.local</code> / <code>demo</code>. Under <b>Agent sessions</b> you'll find four Claude Code sessions. One is a prompt injection from a poisoned repository: the agent's log shows 3 tool calls, the Mac saw 21 processes, and the credential guard refused its read of an SSH key.</p>
+      <p>Open <code>https://localhost:8088/ui/</code>, accept the self-signed certificate warning, and sign in with <code>demo@rawtrail.local</code> / <code>demo</code>. Under <b>Agent sessions</b> you'll find four Claude Code sessions. One is a prompt injection from a poisoned repository: the agent's log shows 3 tool calls, the Mac saw 21 processes, and the credential guard blocked its open of an SSH key.</p>
       <p>The demo uses checked-in dev secrets, so keep it on your machine. More in <a href="https://github.com/RawTrail/RawTrail/blob/main/docs/demo.md">the demo guide</a>.</p>
     </div>
   </section>
@@ -66,6 +66,19 @@ docker compose -f docker-compose.demo.yml up</code></pre>
 cd rawtrail
 scripts/laptop/rawtrail-laptop install</code></pre>
       <p>The console walks you through the approvals macOS asks for. Start a Claude Code session and open <b>Agent sessions</b>. <code>rawtrail-laptop uninstall</code> removes all of it. What it records and how to remove it: <a href="https://github.com/RawTrail/RawTrail/blob/main/docs/watch-your-agent.md">watch-your-agent.md</a>.</p>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>How it works, and what it misses</h2>
+    <div class="steps-text">
+      <ul class="plain">
+        <li><b>Processes and files:</b> a system extension subscribes to Endpoint Security for exec, fork, exit and file opens. <b>Connections and DNS:</b> a separate network extension, attributed per process. Both ship in a Developer ID signed, notarized package.</li>
+        <li><b>The agent's side:</b> a Go agent reads Claude Code's session transcripts for the prompts, tool calls, models and permission modes. Recognizable credentials in prompts are replaced before they're stored, and prompt capture can be turned off.</li>
+        <li><b>Tying it to a session:</b> every process descended from the Claude Code process, plus jobs it handed to launchd through <code>open</code> or <code>launchctl</code>, which are linked by timing and target rather than lineage.</li>
+        <li><b>Credential guard:</b> a credential file opened by anything other than its own tool, judged by code signature, raises an alert. <code>ssh</code> reading a key for <code>git push</code> is not reported. Protect mode denies the open.</li>
+        <li><b>What it misses:</b> Claude Code only for now. Apple Silicon and macOS 26 or later. A local admin with root can interfere with it, as with any endpoint agent. CPU and disk overhead over a working week are not measured yet; an idle laptop stack uses about 450 MB of memory. Protect mode also refuses unsigned Homebrew builds of <code>gh</code>, <code>kubectl</code> and <code>awscli</code> (<a href="https://github.com/RawTrail/RawTrail/issues/1585">#1585</a>).</li>
+      </ul>
     </div>
   </section>
 
