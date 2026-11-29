@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What Claude Code runs before its first tool call | RawTrail</title>
+<meta name="description" content="Five Claude Code launches recorded by macOS Endpoint Security: the 15 to 21 processes Claude Code starts in its first half second, before any tool call, with the exact commands and how to replay them.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src https://static.cloudflareinsights.com; connect-src https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://rawtrail.io/claude-code-at-launch/">
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="RawTrail">
+<meta property="og:url" content="https://rawtrail.io/claude-code-at-launch/">
+<meta property="og:title" content="What Claude Code runs before its first tool call">
+<meta property="og:description" content="In five recorded launches, Claude Code started 15 to 21 processes of its own before its first tool call: Keychain reads, git calls with hooks switched off, a settings.local.json check, an environment probe. None of them is in the session transcript.">
+<meta property="og:image" content="https://rawtrail.io/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="RawTrail example: in one Claude Code session the agent reported 3 tool calls and the Mac recorded 109 processes.">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+
+<div class="top">
+  <header class="site-header wrap">
+    <a class="wordmark" href="/"><img src="/favicon.svg?v=2" alt="" width="28" height="28">RawTrail</a>
+    <nav aria-label="Primary">
+      <a href="https://github.com/RawTrail/RawTrail/tree/main/docs">Docs</a>
+      <a class="button small" href="https://github.com/RawTrail/RawTrail">GitHub</a>
+    </nav>
+  </header>
+
+  <section class="hero wrap">
+    <p class="eyebrow">From RawTrail's demo data &middot; Claude Code 2.1.302 on macOS &middot; recorded 17 November 2026</p>
+    <h1>What Claude Code runs before its first tool call</h1>
+    <p class="lead">We launched Claude Code five times with <code>claude -p</code> and recorded each launch from macOS Endpoint Security. In the first half second, before it ran anything it was asked to, Claude Code started 15 to 21 processes of its own: it read its login from the Keychain, asked git about the project, and probed for toolchains. Most of it is housekeeping. None of it is in the session transcript, because none of it is a tool call.</p>
+  </section>
+</div>
+
+<main>
+  <section class="wrap">
+    <h2>The five launches</h2>
+    <div class="steps-text">
+      <pre><code>launch  permission mode     processes  security  git calls  first tool call
+1       acceptEdits         15         4         3          2.71 s
+2       acceptEdits         15         4         3          2.92 s
+3       acceptEdits         15         4         3          2.02 s
+4       bypassPermissions   18         4         6          5.34 s
+5       bypassPermissions   21         4         9          10.27 s</code></pre>
+      <p>Processes are distinct process IDs descended from the <code>claude</code> process between its exec and the first tool call in the transcript. A re-exec keeps its process ID, so git's hop through the Command Line Tools shim is not counted twice. Launches 1 to 3 are the three prompts of one session, 4 and 5 the two prompts of another. In every launch the last of these processes started 0.26 to 0.79 seconds after <code>claude</code>, and no other process started before the first tool call.</p>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>What it ran, in order</h2>
+    <div class="steps-text">
+      <ul class="plain">
+        <li><b>Its own login, from the Keychain.</b> Four runs of <code>security find-generic-password -a &lt;user&gt; -w</code>: three for the service <code>"Claude Code-credentials"</code> (one of them through <code>/bin/sh -c</code>) and one for <code>"Claude Code"</code>. The <code>-w</code> flag prints the stored secret to the child's output, which Claude Code reads. This is how it gets its login on a Mac.</li>
+        <li><b>Whether a local settings file is in git.</b> <code>git ls-files --error-unmatch -- ':(icase).claude/settings.local.json'</code>. That file is where "Yes, and don't ask again" saves the permission rule, which can hold the full command, and it is meant to stay out of the repo.</li>
+        <li><b>Git state, with every hook switched off.</b> <code>git remote get-url origin</code> and <code>git remote</code> in all five launches; in launches 4 and 5 also <code>git status --short</code>, <code>git log --oneline -n 5</code> and <code>git config user.name</code>. The <code>ls-files</code> check sets <code>core.hooksPath=/dev/null</code> and <code>core.fsmonitor=</code>. Every other call carries 37 <code>-c</code> settings, among them <code>core.hooksPath=/dev/null</code>, <code>core.fsmonitor=</code>, <code>core.askPass=</code>, <code>protocol.ext.allow=never</code> and <code>hook.&lt;name&gt;.enabled=false</code> for 28 hook names. Hooks or an fsmonitor command configured in the repository can't run through Claude Code's own git calls. The git commands the agent ran later as tool calls (<code>git init</code>, <code>git commit</code>) carried none of these settings, so the repo's hooks applied to them as usual.</li>
+        <li><b>The files in the project and the plugin cache.</b> <code>rg --no-config --files --hidden /path/to/project</code>, and <code>rg --files --hidden --no-ignore --max-depth 4 --glob .orphaned_at ~/.claude/plugins/cache</code>.</li>
+        <li><b>The machine and its toolchains.</b> One <code>sh -c</code> script: <code>uname -s</code>, <code>-r</code>, <code>-m</code>, then <code>command -v</code> for npm, yarn, pnpm, bun, deno and node. Plus <code>ps -o lstart= -p &lt;pid&gt;</code>.</li>
+        <li><b>Its own files and the network.</b> A session file in <code>~/.claude/sessions/</code>, a lock in <code>~/.local/state/claude/locks/</code>, a rewrite of <code>~/.claude.json</code> with a backup in <code>~/.claude/backups/</code>, a file-watch probe in <code>/tmp/claude-501/</code>, and connections to Anthropic (DNS lookups for <code>api.anthropic.com</code> and <code>mcp-proxy.anthropic.com</code> show in launches 4 and 5; in 1 to 3 the address was probably cached).</li>
+      </ul>
+      <p>Most of this is housekeeping, and the hook settings are a defense. The point is where you can see it: the transcript, and any hook that fires on tool calls, start at the first tool call. These processes run before it, as children of <code>claude</code> itself.</p>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>Check your own clones for settings.local.json</h2>
+    <div class="steps-text">
+      <p>Claude Code checks the repository root only. To search the whole history of a clone, nested folders and any case included (fetch first):</p>
+      <pre><code>git log --all --oneline -- ':(glob,icase)**/.claude/settings.local.json'</code></pre>
+      <p>If it prints anything that was ever pushed, rotate the credentials in it. Deleting the file doesn't undo the push. In files people committed to public GitHub, GitGuardian counted 31,088 secrets, 5,343 of them still valid when found (<a href="https://www.infoworld.com/article/4247344/claude-codes-dont-ask-again-button-has-a-secrets-spilling-problem.html">InfoWorld, 11 November 2026</a>).</p>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>Replay it yourself</h2>
+    <p class="section-sub">The five launches, across two sessions, are in RawTrail's demo data, captured on a real Mac. The demo runs in Docker on any machine and shows recorded activity, not live capture.</p>
+    <div class="steps-text">
+      <pre><code>git clone https://github.com/rawtrail/rawtrail.git
+cd rawtrail
+docker compose -f docker-compose.demo.yml up</code></pre>
+      <p>Open <code>https://localhost:8088/ui/</code>, accept the self-signed certificate warning, and sign in with <code>demo@rawtrail.local</code> / <code>demo</code>. Open the ordinary coding session or the bypassPermissions one under <b>Agent sessions</b>: the process tree lists these children of <code>claude</code> next to the processes the tool calls started. The raw events are in <a href="https://github.com/RawTrail/RawTrail/blob/main/server/cmd/rawtrail-demo-seed/corpus/sessions/alex-mbp.jsonl"><code>corpus/sessions/alex-mbp.jsonl</code></a>; filter <code>exec</code> events whose parent is a <code>claude</code> process and compare their timestamps with the first <code>agent_tool_call</code>.</p>
+      <p>To record your own launches on an Apple Silicon Mac with macOS 26 or later: <code>scripts/laptop/rawtrail-laptop install</code> from the same clone. Everything stays on your laptop, and <code>rawtrail-laptop uninstall</code> removes it. What it records: <a href="https://github.com/RawTrail/RawTrail/blob/main/docs/watch-your-agent.md">watch-your-agent.md</a>.</p>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>What this does not show</h2>
+    <div class="steps-text">
+      <ul class="plain">
+        <li>One Mac, one Claude Code version (2.1.302), <code>claude -p</code> launches in one project. An interactive launch, another version, or a repo with a different layout may run a different set.</li>
+        <li>What these processes are for is our reading of the commands, not Anthropic's documentation.</li>
+        <li>RawTrail records Claude Code sessions today; other agents are not covered yet.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="cta">
+      <h2>Using agents at work?</h2>
+      <p class="actions">
+        <a class="button primary" href="mailto:hello@rawtrail.io?subject=Claude%20Code%20at%20launch">hello@rawtrail.io</a>
+        <a class="button" href="https://github.com/RawTrail/RawTrail">Star it on GitHub</a>
+      </p>
+      <p class="status">RawTrail also deploys to a team's Macs through any MDM, reporting to a server you host. Write to Victor about trying it on your team's Macs, or post what your agent did in the <a href="https://github.com/RawTrail/RawTrail/discussions/1634">GitHub discussion</a>.</p>
+      <p class="status">Open source under MIT. Pre-1.0.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer wrap">
+  <nav aria-label="Project links">
+    <a href="https://github.com/RawTrail/RawTrail">GitHub</a>
+    <a href="https://github.com/RawTrail/RawTrail/tree/main/docs">Documentation</a>
+    <a href="https://github.com/RawTrail/RawTrail/releases">Releases</a>
+    <a href="https://github.com/RawTrail/RawTrail/blob/main/SECURITY.md">Security policy</a>
+  </nav>
+  <p>RawTrail is open source under the MIT license. Built by Victor Lyuboslavsky. Questions or feedback: email <a href="mailto:hello@rawtrail.io">hello@rawtrail.io</a> or open a <a href="https://github.com/RawTrail/RawTrail/issues">GitHub issue</a>.</p>
+  <p class="fine">&copy; 2026 Victor Lyuboslavsky and contributors. RawTrail is an independent project, not affiliated with or endorsed by Anthropic. Claude Code is a product of Anthropic.</p>
+</footer>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "753a9eeff17a473786dda55663465ce1"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
