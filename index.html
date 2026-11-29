@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RawTrail: see what your AI agent actually did</title>
-<meta name="description" content="Open-source macOS tool that independently records what AI agents run: processes, file changes and network activity. Self-hosted, MIT licensed.">
+<meta name="description" content="Open-source macOS tool that records what Claude Code runs on your Mac: processes, files and network connections, by session and prompt. Self-hosted, MIT licensed.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src https://static.cloudflareinsights.com; connect-src https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="color-scheme" content="light dark">
@@ -15,7 +15,7 @@
 <meta property="og:site_name" content="RawTrail">
 <meta property="og:url" content="https://rawtrail.io/">
 <meta property="og:title" content="RawTrail: see what your AI agent actually did">
-<meta property="og:description" content="Open-source macOS tool that independently records what AI agents run: processes, file changes and network activity. Self-hosted, MIT licensed.">
+<meta property="og:description" content="Open-source macOS tool that records what Claude Code runs on your Mac: processes, files and network connections, by session and prompt. Self-hosted, MIT licensed.">
 <meta property="og:image" content="https://rawtrail.io/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -138,7 +138,7 @@
       <li class="step">
         <span class="icon-box"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg></span>
         <h3>Review</h3>
-        <p>Open the web UI to see each session as a process tree, with alerts when something looks wrong.</p>
+        <p>Open the web UI: each session shows the agent&rsquo;s log beside what the Mac ran, then every prompt with the commands that followed it. An alert fires when something opens an SSH key or cloud credentials, and protect mode blocks the open.</p>
       </li>
     </ol>
     <p class="section-sub">An example from the demo data: <a href="/claude-code-at-launch/">what Claude Code runs before its first tool call</a>.</p>
