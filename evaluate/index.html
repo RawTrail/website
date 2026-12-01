@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluate RawTrail on your team's Macs: a guide for security teams</title>
+<meta name="description" content="How a security team can try RawTrail on 1 to 5 developer Macs without an MDM: what to install, what it records and misses, where the data goes, what to check in week one, and the design partner terms.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src https://static.cloudflareinsights.com; connect-src https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://rawtrail.io/evaluate/">
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="RawTrail">
+<meta property="og:url" content="https://rawtrail.io/evaluate/">
+<meta property="og:title" content="Evaluate RawTrail on your team's Macs">
+<meta property="og:description" content="Try RawTrail on 1 to 5 developer Macs: what to install, what it records and misses, where the data goes, and what to check in week one.">
+<meta property="og:image" content="https://rawtrail.io/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="RawTrail: the agent's log next to what the Mac saw.">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+
+<div class="top">
+  <header class="site-header wrap">
+    <a class="wordmark" href="/"><img src="/favicon.svg?v=2" alt="" width="28" height="28">RawTrail</a>
+    <nav aria-label="Primary">
+      <a href="https://github.com/RawTrail/RawTrail/tree/main/docs">Docs</a>
+      <a class="button small" href="https://github.com/RawTrail/RawTrail">GitHub</a>
+    </nav>
+  </header>
+
+  <section class="hero wrap">
+    <p class="eyebrow">For security teams</p>
+    <h1>Evaluate RawTrail on your team's Macs.</h1>
+    <p class="lead">Your developers run Claude Code on their Macs, and its transcript lists only the tool calls it made. RawTrail records what those calls started, from the operating system, and ties it to the session and prompt. This page says how to try it on a handful of developer Macs without an MDM, and what you get if you do it with us.</p>
+    <p class="actions">
+      <a class="button primary" href="mailto:hello@rawtrail.io?subject=Evaluating%20RawTrail">Email hello@rawtrail.io</a>
+      <a class="button" href="#terms">Design partner terms</a>
+    </p>
+  </section>
+</div>
+
+<main>
+  <section class="wrap">
+    <h2>What you install</h2>
+    <div class="steps-text">
+      <ul class="plain">
+        <li><b>A server you host.</b> One Linux VM with Docker: a 2 vCPU, 4 GB instance is comfortable for a pilot, and one script sets up TLS with Let's Encrypt (<a href="https://github.com/RawTrail/RawTrail/blob/main/docs/quickstart-vm.md">quickstart-vm.md</a>). It runs MySQL, ClickHouse, the RawTrail server and Caddy. Size the disk for events: a busy host can add many GB a day, and raw events are kept 30 days unless you change it.</li>
+        <li><b>An agent on each Mac.</b> Apple Silicon, macOS 26 or later, admin rights. A Developer ID signed, notarized <code>.pkg</code> from the <a href="https://github.com/RawTrail/RawTrail/releases">releases page</a>, with a Sigstore bundle if you want to check where it was built. You write <code>/etc/rawtrail.conf</code> with the server URL and enroll secret, run the installer, then approve two system extensions and grant Full Disk Access by hand (<a href="https://github.com/RawTrail/RawTrail/blob/main/docs/install-agent-manual.md">install-agent-manual.md</a>). With an MDM, three profiles make those approvals silent (<a href="https://github.com/RawTrail/RawTrail/blob/main/docs/mdm-deployment.md">mdm-deployment.md</a>).</li>
+        <li><b>Network.</b> The Macs reach the server over HTTPS; Caddy listens on 80 and 443. The agent can pin the server's certificate by fingerprint (<code>EDR_SERVER_FINGERPRINT</code>). If the server is down, each Mac queues events in a local SQLite database and uploads them when it returns, up to the queue's cap.</li>
+        <li><b>Removing it.</b> <code>uninstall.sh</code> on each Mac removes the agent, both extensions, its queue and its log, with a user logged in at the console; macOS may need a reboot to finish. It keeps <code>/etc/rawtrail.conf</code>, which holds the enroll secret, so delete that too and revoke the host's enrollment on the server. On a Mac whose extensions were approved by an MDM profile, remove the profile first.</li>
+      </ul>
+      <p>Want to look before you install anything? <code>docker compose -f docker-compose.demo.yml up</code> from a clone runs the full UI with recorded sessions (<a href="https://github.com/RawTrail/RawTrail#try-the-demo">try the demo</a>).</p>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>What it records</h2>
+    <div class="steps-text">
+      <ul class="plain">
+        <li><b>Processes and file opens</b> from Endpoint Security: exec, fork, exit and open, with code-signing details and file hashes.</li>
+        <li><b>Network connections and DNS</b> from a network extension, attributed to the process that made them.</li>
+        <li><b>The agent's side</b> from Claude Code's session transcripts: the prompts people typed, the tool calls, the model, token counts and the permission mode (for example <code>bypassPermissions</code>).</li>
+        <li><b>Agent sessions.</b> Each session shows what the agent's log reports beside what the Mac ran, a timeline per prompt, and the process tree with files, connections and DNS lookups.</li>
+        <li><b>Credential guard.</b> An alert when a process in an agent session opens an SSH key, <code>~/.aws/credentials</code> or the AWS SSO caches, the GitHub CLI's <code>hosts.yml</code>, <code>~/.netrc</code>, <code>~/.docker/config.json</code> or <code>~/.kube/config</code> with anything but that file's own tool, judged by code signature. In detect mode the open goes through and you get the alert. In protect mode the open is blocked.</li>
+        <li><b>Activity outside agent sessions</b> too: RawTrail is a macOS EDR underneath, with behavioral detection rules mapped to ATT&amp;CK, application control and process kill (<a href="https://github.com/RawTrail/RawTrail/blob/main/docs/detection-rules.md">detection-rules.md</a>).</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>What it misses</h2>
+    <div class="steps-text">
+      <ul class="plain">
+        <li>Sessions are recognized for Claude Code only, by the markers it sets in the environment of the commands it runs. Codex and other agents are not tracked as sessions yet.</li>
+        <li>Apple Silicon and macOS 26 or later only. No Intel, no Linux or Windows endpoints.</li>
+        <li>If the agent falls behind during a burst, such as a large build, it drops events and the host page shows Event capture as Degraded, with how many were dropped.</li>
+        <li>Overhead on a developer Mac over a working week is not measured yet. An idle single-laptop stack uses about 450 MB of memory.</li>
+        <li>Homebrew builds of credential tools such as <code>gh</code>, <code>kubectl</code> and <code>awscli</code> are not vendor-signed, so the credential guard does not see them as the file's own tool: an alert in detect mode, a blocked open in protect mode, until you exclude them by cdhash or path (<a href="https://github.com/RawTrail/RawTrail/issues/1585">#1585</a>). Start in detect mode.</li>
+        <li>It is pre-1.0.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>Where the data goes</h2>
+    <div class="steps-text">
+      <ul class="plain">
+        <li>Each Mac sends its events to the server you host, with no SaaS dependency. OpenTelemetry export, on the agent and on the server, is off until you point it at a collector of your own.</li>
+        <li>The agent sends the prompts people typed. Recognizable credentials (cloud and API keys, tokens, private keys, passwords in URLs) are replaced with a placeholder on the Mac before sending, and a prompt is cut to 16 KiB. The redaction works by the shape of known credentials, so a prompt can still hold other sensitive text, and a short unquoted value such as <code>DB_PASSWORD=hunter2</code> is sent as typed.</li>
+        <li>An admin can turn prompt capture off for every Mac in <b>Admin settings &gt; Data collection</b>, or set <code>EDR_CAPTURE_PROMPTS=0</code> on one Mac before installing. Commands and tool calls are still recorded, and so are token counts, the model and the permission mode. A new agent sends no prompts until it has received the setting, within minutes of enrolling.</li>
+        <li>Sign-in to the console is OIDC single sign-on or a passkey break-glass path, with five roles and an append-only audit log.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>What to look at in week one</h2>
+    <div class="steps-text">
+      <ol>
+        <li><b>Day one:</b> every Mac shows up under Hosts, and the setup checklist at <code>/ui/setup?host=&lt;host id&gt;</code> is done for each. A missing Full Disk Access grant shows in red; until it is granted, that Mac records no process or file events.</li>
+        <li><b>Agent sessions:</b> pick a few ordinary sessions and compare the tool calls in the log with the processes the Mac ran, each tied to the prompt that led to it.</li>
+        <li><b>Credential guard alerts:</b> expect a few from people asking their agent to work on their own SSH or cloud setup. The session's prompts say what was asked.</li>
+        <li><b>Permission modes:</b> each session records the mode it ran in. Note which ran in <code>bypassPermissions</code>.</li>
+        <li><b>Disk on the server</b> after a week, so you can size retention before adding Macs.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="wrap" id="terms">
+    <div class="cta">
+      <h2>Do it with us: design partner terms</h2>
+      <p class="status">Victor is looking for up to three teams to run RawTrail at work and tell him what is missing. It is free. Both sides commit to the following.</p>
+      <ul class="plain">
+        <li><b>Eight weeks,</b> and at most three teams.</li>
+        <li><b>A named owner</b> on your side, and RawTrail on at least five developer Macs within two weeks.</li>
+        <li><b>A 30 minute call every two weeks</b> about what you saw and what is missing. A request is input, not a promise to build it.</li>
+        <li><b>Your data stays on your server.</b> Victor sees only what you choose to show on the calls.</li>
+        <li><b>A quote or your team's name</b> if it worked for you. Nothing is published without your approval.</li>
+        <li><b>At week eight,</b> both sides decide on paid support, on terms agreed then, or part.</li>
+      </ul>
+      <p class="status">We write it down in a one-page note. To start, email <a href="mailto:hello@rawtrail.io?subject=Design%20partner">hello@rawtrail.io</a> with how many Macs you would start with, which agents your developers use, and whether you manage the Macs with an MDM.</p>
+      <p class="actions">
+        <a class="button primary" href="mailto:hello@rawtrail.io?subject=Design%20partner">Email hello@rawtrail.io</a>
+        <a class="button" href="https://github.com/RawTrail/RawTrail">Read the code on GitHub</a>
+      </p>
+      <p class="status">Open source under MIT. Session tracking covers Claude Code today.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer wrap">
+  <nav aria-label="Project links">
+    <a href="https://github.com/RawTrail/RawTrail">GitHub</a>
+    <a href="https://github.com/RawTrail/RawTrail/tree/main/docs">Documentation</a>
+    <a href="https://github.com/RawTrail/RawTrail/releases">Releases</a>
+    <a href="https://github.com/RawTrail/RawTrail/blob/main/SECURITY.md">Security policy</a>
+  </nav>
+  <p>RawTrail is open source under the MIT license. Built by Victor Lyuboslavsky. Questions or feedback: email <a href="mailto:hello@rawtrail.io">hello@rawtrail.io</a> or open a <a href="https://github.com/RawTrail/RawTrail/issues">GitHub issue</a>.</p>
+  <p class="fine">&copy; 2026 Victor Lyuboslavsky and contributors. RawTrail is an independent project, not affiliated with or endorsed by Anthropic. Claude Code is a product of Anthropic.</p>
+</footer>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "753a9eeff17a473786dda55663465ce1"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
