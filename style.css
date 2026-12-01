@@ -250,6 +250,11 @@ h3 { margin: 0 0 0.4rem; font-size: 1.15rem; letter-spacing: -0.01em; }
 .cta { padding: 3.5rem 1.5rem; border: 1px solid var(--border); border-radius: 20px; background: var(--accent-soft); text-align: center; }
 .cta h2 { margin-bottom: 1.5rem; }
 .status { max-width: 36rem; margin: 1.75rem auto 0; color: var(--muted); font-size: 0.92rem; }
+.cta .lead-in { max-width: 34rem; margin: 0 auto; }
+.cta .terms { max-width: 34rem; margin: 1.5rem auto 0; padding: 0; list-style: none; text-align: left; }
+.cta .terms li { padding: 0.7rem 0; border-top: 1px solid var(--border); }
+.cta .terms li:last-child { border-bottom: 1px solid var(--border); }
+.cta .terms b { color: var(--text); }
 
 /* Footer */
 
