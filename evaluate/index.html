@@ -86,6 +86,19 @@
     </div>
   </section>
 
+  <section class="wrap" id="switch-off">
+    <h2>Can someone switch it off?</h2>
+    <div class="steps-text">
+      <ul class="plain">
+        <li><b>A user, without an MDM:</b> yes. They can turn the agent off in <b>System Settings &gt; General &gt; Login Items &amp; Extensions</b>. The uninstall script needs <code>sudo</code>.</li>
+        <li><b>A user, with the MDM profiles:</b> not from System Settings. The agent shows as managed there and can't be turned off, and macOS refuses a local request to deactivate the two system extensions while their profile is installed (<a href="https://github.com/RawTrail/RawTrail/blob/main/docs/mdm-deployment.md">mdm-deployment.md</a>).</li>
+        <li><b>Anyone with root:</b> yes, with or without an MDM. Nothing blocks <code>kill -9</code> of the agent, and the threat model treats an attacker who already has root as out of scope (<a href="https://github.com/RawTrail/RawTrail/blob/main/docs/threat-model.md">threat-model.md</a>). That includes a coding agent that can use <code>sudo</code>.</li>
+        <li><b>What you see when the network side stops:</b> if the content filter or the DNS proxy is stopped, the agent tries to restore it, in about 35 seconds, and the stop raises a high severity alert, <a href="https://github.com/RawTrail/RawTrail/blob/main/docs/detection-rules.md#sensor_tamper">EDR sensor disabled</a>. A stop that resumes within a few seconds is treated as an upgrade and isn't reported.</li>
+        <li><b>What you see when the agent stops:</b> no alert. launchd starts the agent again if it is killed. If it stays down or its uploads are blocked, the host shows as offline once the server hasn't heard from it for five minutes, which looks the same as a Mac that is asleep.</li>
+      </ul>
+    </div>
+  </section>
+
   <section class="wrap">
     <h2>Where the data goes</h2>
     <div class="steps-text">
