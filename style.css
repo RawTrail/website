@@ -291,3 +291,11 @@ h3 { margin: 0 0 0.4rem; font-size: 1.15rem; letter-spacing: -0.01em; }
 .steps-text ul.plain { margin: 0; padding-left: 1.2rem; color: var(--muted); }
 .steps-text ul.plain li { margin-bottom: 0.75rem; }
 .steps-text ul.plain b { color: var(--text); }
+
+/* Comparison table */
+.table-scroll { overflow-x: auto; margin: 0 0 1.25rem; border: 1px solid var(--border); border-radius: 12px; }
+.table-scroll table { width: 100%; min-width: 36rem; border-collapse: collapse; font-size: 0.92rem; line-height: 1.45; }
+.table-scroll th, .table-scroll td { padding: 0.7rem 0.9rem; text-align: left; vertical-align: top; }
+.table-scroll th { background: var(--surface-2); }
+.table-scroll td { border-top: 1px solid var(--border); color: var(--muted); }
+.table-scroll td:first-child { color: var(--text); font-weight: 600; }
