@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to monitor Claude Code on a Mac | RawTrail</title>
+<meta name="description" content="Five ways to get a record of what Claude Code does on developer Macs: hooks, OpenTelemetry export, Anthropic's Compliance API, the endpoint tool you already run, and RawTrail. What each one sees, what it misses, and when it is enough.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src https://static.cloudflareinsights.com; connect-src https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://rawtrail.io/monitor-claude-code/">
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="RawTrail">
+<meta property="og:url" content="https://rawtrail.io/monitor-claude-code/">
+<meta property="og:title" content="How to monitor Claude Code on a Mac">
+<meta property="og:description" content="Five ways to get a record of what Claude Code does on developer Macs: hooks, OpenTelemetry export, Anthropic's Compliance API, the endpoint tool you already run, and RawTrail. What each one sees, what it misses, and when it is enough.">
+<meta property="og:image" content="https://rawtrail.io/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="RawTrail example: in one Claude Code session the agent reported 3 tool calls and the Mac recorded 109 processes.">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+
+<div class="top">
+  <header class="site-header wrap">
+    <a class="wordmark" href="/"><img src="/favicon.svg?v=2" alt="" width="28" height="28">RawTrail</a>
+    <nav aria-label="Primary">
+      <a href="https://github.com/RawTrail/RawTrail/tree/main/docs">Docs</a>
+      <a class="button small" href="https://github.com/RawTrail/RawTrail">GitHub</a>
+    </nav>
+  </header>
+
+  <section class="hero wrap">
+    <p class="eyebrow">For security teams and Mac admins &middot; vendor docs read 2 to 4 December 2026</p>
+    <h1>How to monitor Claude Code on a Mac</h1>
+    <p class="lead">There are five ways to get a record of what Claude Code did on a developer's Mac. Three come from Claude Code and Anthropic, and two watch the Mac itself. We make one of the five, RawTrail, and its limits are listed with the others.</p>
+  </section>
+</div>
+
+<main>
+  <section class="wrap">
+    <h2>The short version</h2>
+    <div class="steps-text">
+      <div class="table-scroll"><table>
+        <thead><tr><th>Method</th><th>Commands Claude Code asked for</th><th>Processes those commands started</th><th>Needs</th></tr></thead>
+        <tbody>
+          <tr><td>Hooks</td><td>Yes</td><td>No</td><td>A script you write and deploy</td></tr>
+          <tr><td>OpenTelemetry</td><td>Yes, once you turn on tool details</td><td>No</td><td>A collector</td></tr>
+          <tr><td>Compliance API</td><td>Yes</td><td>No</td><td>Claude Enterprise</td></tr>
+          <tr><td>Your endpoint tool</td><td>Depends on the product</td><td>Depends on the product. Elastic says yes</td><td>The product</td></tr>
+          <tr><td>RawTrail</td><td>Yes, from the transcript</td><td>Yes</td><td>Apple Silicon, macOS 26, a server you host, an agent with two system extensions and Full Disk Access on each Mac</td></tr>
+        </tbody>
+      </table></div>
+      <p>The "No" entries are our reading: none of Anthropic's pages for those three describes a record of the processes a command starts.</p>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>1. Hooks</h2>
+    <div class="steps-text">
+      <ul class="plain">
+        <li><b>What you get.</b> Claude Code runs your script on events such as <code>PreToolUse</code> and <code>PostToolUse</code> and hands it JSON: the session ID, the transcript path, and for Bash the full command. After the call, the script also gets the result (<a href="https://code.claude.com/docs/en/hooks">hooks reference</a>).</li>
+        <li><b>What it can stop.</b> A <code>PreToolUse</code> hook can deny a call. By default, one that times out or crashes doesn't: the call continues through the normal permission flow unless you set <code>onFailure</code> to <code>"block"</code> (Claude Code 2.1.295 or later). For a hard rule, Anthropic's page says to use the permission system instead of a hook's <code>if</code> filter.</li>
+        <li><b>Can a developer turn it off?</b> Not from their own settings, if you deploy it in managed settings: <code>disableAllHooks</code> set anywhere else can't disable managed hooks. But a developer who is an administrator on the Mac can edit a managed settings file (<a href="https://code.claude.com/docs/en/managed-settings">managed settings</a>).</li>
+        <li><b>What it misses.</b> A tool hook sees <code>npm install</code>, not the install scripts it starts. Hooks such as <code>SessionStart</code> fire earlier, but they don't list the processes Claude Code starts itself: <a href="/claude-code-at-launch/">15 to 21 before the first tool call</a> in five <code>claude -p</code> launches we recorded on one Mac with version 2.1.302.</li>
+        <li><b>Good for</b> a log of requested commands, or a check before certain ones run. Two open-source projects that build on hooks are <a href="https://github.com/safedep/gryph">Gryph</a> and <a href="https://github.com/perplexityai/numbat">Numbat</a>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>2. OpenTelemetry export</h2>
+    <div class="steps-text">
+      <ul class="plain">
+        <li><b>What you get.</b> Set <code>CLAUDE_CODE_ENABLE_TELEMETRY=1</code> and an exporter, and Claude Code sends metrics and events to your collector: prompts submitted, tool results, permission decisions, API errors, tokens and cost (<a href="https://code.claude.com/docs/en/monitoring-usage">monitoring docs</a>).</li>
+        <li><b>What is off by default.</b> Prompt text (<code>OTEL_LOG_USER_PROMPTS</code>), Bash commands and tool parameters (<code>OTEL_LOG_TOOL_DETAILS</code>), and tool output (<code>OTEL_LOG_TOOL_CONTENT</code>, which also needs tracing, in beta). Without the second one you learn that Bash ran, not what it ran.</li>
+        <li><b>Can a developer turn it off?</b> You can set it in managed settings, but the docs warn that "a developer's setting can still disable a signal or switch it to the console exporter" unless you set the exporter selectors there too. An administrator on the Mac can edit a managed settings file here as well.</li>
+        <li><b>What it misses.</b> The processes a command starts, and the files and hosts those processes open.</li>
+        <li><b>Pick it if</b> you already have a collector or a SIEM and want usage, cost and requested commands in one place. For cost, it's the one we would use.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>3. Anthropic's Compliance API</h2>
+    <div class="steps-text">
+      <ul class="plain">
+        <li><b>What you get.</b> Transcripts of Claude Code sessions in the terminal, the desktop app and IDE extensions: "user prompts, assistant text, tool calls, and the text portions of tool results." Once it is enabled, they typically appear within minutes and are kept for six years by default, or 30 days under HIPAA readiness. Tool inputs and results are cut to 10,000 bytes each unless you ask for more (<a href="https://platform.claude.com/docs/en/manage-claude/compliance-sessions">session endpoints</a>). There is nothing to install on the Mac.</li>
+        <li><b>Who can use it.</b> Claude Enterprise organizations only. Sessions signed in with a Console API key, or run through Amazon Bedrock, Google Cloud or Microsoft Foundry, are not covered, so a developer who signs in that way leaves no record here. Neither are sessions under zero data retention. Claude Code cloud sessions aren't returned by the local session endpoints.</li>
+        <li><b>What it misses.</b> From Anthropic's page: "Local session transcripts show what Claude was asked to do and what it returned, not what occurred on the device."</li>
+        <li><b>Start here if</b> you are on Claude Enterprise and everyone signs in with that account.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>4. The endpoint tool you already run</h2>
+    <div class="steps-text">
+      <ul class="plain">
+        <li><b>Ask this first.</b> If your Macs already have an EDR, it may record the processes Claude Code starts. Ask the vendor three things: does it keep the whole process tree under <code>claude</code>, does it record opens of files such as <code>~/.ssh/id_ed25519</code>, and can it tell one Claude Code session from another?</li>
+        <li><b>Elastic.</b> Elastic says Elastic Defend's process, file, network and DNS events "give full process lineage from the agent to whatever it started," and has written detection rules for coding agents (<a href="https://www.elastic.co/security-labs/blog/ai-security-detection-rules-coding-agents-mcp">Elastic Security Labs, 23 November 2026</a>). The post says Elastic 9.6 will ship 143 of those rules, so check your version. It names macOS for some of its endpoint rules, not all.</li>
+        <li><b>Jamf.</b> Jamf's AI governance page names Claude Code and says you can "drill from a flagged command to the exact device, person and command line" (<a href="https://www.jamf.com/solutions/ai-governance/">Jamf</a>). It doesn't say whether child processes are recorded.</li>
+        <li><b>What it may miss.</b> The prompt. An endpoint record without the agent's side shows that a process ran, not what someone had asked for.</li>
+        <li>If the answers to those three questions are good, you don't need another agent on the Mac.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>5. RawTrail</h2>
+    <div class="steps-text">
+      <ul class="plain">
+        <li><b>What you get.</b> Processes and file opens from macOS Endpoint Security, and connections and DNS lookups from a network extension, grouped by Claude Code session and by prompt. The prompts and tool calls come from Claude Code's transcripts, which anything running as that user can edit. The processes, files and connections don't depend on them.</li>
+        <li><b>What it can stop.</b> Its credential guard alerts when a process in a session opens an SSH key or cloud credentials with anything but that file's own tool. In protect mode it blocks the open. Homebrew builds of <code>gh</code>, <code>kubectl</code> and <code>awscli</code> set it off too, until you exclude them, so start in detect mode. <a href="https://github.com/GenseeAI/gensee-crate">Gensee Crate</a>, also open source, uses Endpoint Security to record and block as well.</li>
+        <li><b>Can a developer turn it off?</b> Without an MDM, yes. With the MDM profiles, not from System Settings. <a href="/evaluate/#switch-off">Anyone with root can</a>, and a stopped agent raises no alert.</li>
+        <li><b>What it misses.</b> Agents other than Claude Code are not tracked as sessions yet. It needs Apple Silicon and macOS 26. It doesn't collect model output or tool results. It can drop events in a heavy burst, such as a large build. Its overhead over a working week isn't measured yet. It is pre-1.0.</li>
+        <li><b>Where the prompts go.</b> To the server you host. Known credential formats are replaced on the Mac first, but that doesn't catch everything. You can turn prompt capture off.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>Which to start with</h2>
+    <div class="steps-text">
+      <ul class="plain">
+        <li><b>On Claude Enterprise:</b> turn on the Compliance API. It needs nothing on the Macs.</li>
+        <li><b>Not on Enterprise, with a SIEM:</b> OpenTelemetry from managed settings, with the exporter selectors set there and tool details on. Commands can contain secrets, so decide who can read that index first.</li>
+        <li><b>You need the processes and file opens too:</b> put the three questions above to your endpoint vendor. If the answers fall short, try RawTrail on one Mac.</li>
+        <li><b>After an incident on one Mac:</b> copy <code>~/.claude/projects/</code> before anything else. Claude Code keeps its transcripts there in plain text and deletes them after 30 days by default, with exceptions for Claude Desktop sessions (<a href="https://code.claude.com/docs/en/claude-directory">docs</a>). Anything running as that user can edit them, so compare them with another record before you rely on them.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="cta">
+      <h2>Trying this on your team's Macs?</h2>
+      <p class="actions">
+        <a class="button primary" href="/evaluate/">Read the evaluation guide</a>
+        <a class="button" href="https://github.com/RawTrail/RawTrail">See the code on GitHub</a>
+      </p>
+      <p class="status">Something here wrong or out of date? Email <a href="mailto:hello@rawtrail.io?subject=Monitoring%20Claude%20Code">hello@rawtrail.io</a> and we'll fix it.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer wrap">
+  <nav aria-label="Project links">
+    <a href="https://github.com/RawTrail/RawTrail">GitHub</a>
+    <a href="https://github.com/RawTrail/RawTrail/tree/main/docs">Documentation</a>
+    <a href="https://github.com/RawTrail/RawTrail/releases">Releases</a>
+    <a href="https://github.com/RawTrail/RawTrail/blob/main/SECURITY.md">Security policy</a>
+  </nav>
+  <p>RawTrail is open source under the MIT license. Built by Victor Lyuboslavsky. Questions or feedback: email <a href="mailto:hello@rawtrail.io">hello@rawtrail.io</a> or open a <a href="https://github.com/RawTrail/RawTrail/issues">GitHub issue</a>.</p>
+  <p class="fine">&copy; 2026 Victor Lyuboslavsky and contributors. RawTrail is an independent project, not affiliated with or endorsed by Anthropic. Claude Code is a product of Anthropic. Other product names belong to their owners.</p>
+</footer>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "753a9eeff17a473786dda55663465ce1"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
