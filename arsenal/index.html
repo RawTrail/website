@@ -36,7 +36,7 @@
   <section class="hero wrap">
     <p class="eyebrow">Black Hat Europe 2026 Arsenal &middot; Wednesday 9 December, 14:30 to 15:50 &middot; Business Hall, Station 4</p>
     <h1>The agent's log next to what the Mac saw.</h1>
-    <p class="lead">Claude Code's transcript lists the tool calls it made. RawTrail records what those calls started, from macOS Endpoint Security and a network extension, and puts the two side by side. In the 3-minute demo, the agent ran 3 commands and the Mac ran 81 processes. One of them went looking for an SSH deploy key.</p>
+    <p class="lead">I'm Victor. I use Claude Code a lot, wanted to know what it does on my Mac, and built RawTrail to watch it from the operating system. In the 3-minute demo, Claude's log says it ran 3 commands. My Mac ran 81 processes, and one of them went looking for my SSH deploy key. RawTrail puts the two side by side.</p>
     <p class="actions">
       <a class="button primary" href="https://www.youtube.com/watch?v=XZ2LVcl8Uys">Watch the 3-minute demo</a>
       <a class="button" href="https://github.com/RawTrail/RawTrail">Star it on GitHub</a>
@@ -77,7 +77,8 @@ scripts/laptop/rawtrail-laptop install</code></pre>
         <li><b>The agent's side:</b> a Go agent reads Claude Code's session transcripts for the prompts, tool calls, models and permission modes. Recognizable credentials in prompts are replaced before they're stored, and prompt capture can be turned off.</li>
         <li><b>Tying it to a session:</b> every process descended from the Claude Code process, plus jobs it handed to launchd through <code>open</code> or <code>launchctl</code>, which are linked by timing and target rather than lineage.</li>
         <li><b>Credential guard:</b> a credential file opened by anything other than its own tool, judged by code signature, raises an alert. <code>ssh</code> reading a key for <code>git push</code> is not reported. Protect mode denies the open.</li>
-        <li><b>What it misses:</b> Claude Code only for now. Apple Silicon and macOS 26 or later. A local admin with root can interfere with it, as with any endpoint agent. CPU and disk overhead over a working week are not measured yet; an idle laptop stack uses about 450 MB of memory. Protect mode also refuses unsigned Homebrew builds of <code>gh</code>, <code>kubectl</code> and <code>awscli</code> (<a href="https://github.com/RawTrail/RawTrail/issues/1585">#1585</a>).</li>
+        <li><b>Application control:</b> block a binary at exec by hash, CDHash, path, signing ID, team ID or leaf certificate, whether an agent started it or you did. A rule can run in detect mode first, which blocks nothing and records what it would have blocked.</li>
+        <li><b>What it misses:</b> Claude Code only for now. Apple Silicon and macOS 26 or later. Root can stop it: nothing blocks <code>kill -9</code> of the agent, launchd starts it again, and if it stays down the host shows offline after five minutes with no alert (<a href="/evaluate/#switch-off">the full answer</a>). CPU and disk overhead over a working week are not measured yet; an idle laptop stack uses about 450 MB of memory. Protect mode also refuses unsigned Homebrew builds of <code>gh</code>, <code>kubectl</code> and <code>awscli</code> (<a href="https://github.com/RawTrail/RawTrail/issues/1585">#1585</a>).</li>
       </ul>
     </div>
   </section>
@@ -89,7 +90,7 @@ scripts/laptop/rawtrail-laptop install</code></pre>
         <a class="button primary" href="mailto:hello@rawtrail.io?subject=Black%20Hat%20Arsenal">hello@rawtrail.io</a>
         <a class="button" href="https://github.com/RawTrail/RawTrail/discussions/1634">Tell us what your agent did</a>
       </p>
-      <p class="status">RawTrail also deploys to a team's Macs through any MDM, reporting to a server you host (<a href="https://github.com/RawTrail/RawTrail#deploy-it-on-your-macs">how it deploys</a>). Victor is looking for up to three design partner teams to run it at work and tell him what is missing: the <a href="/evaluate/">evaluation guide</a> has what to install, where the data goes, and the terms. Write to him, or post a session you found surprising in the GitHub discussion.</p>
+      <p class="status">RawTrail also deploys to a team's Macs through any MDM, reporting to a server you host (<a href="https://github.com/RawTrail/RawTrail#deploy-it-on-your-macs">how it deploys</a>). I'm looking for a few teams to try it at work, and I want to hear what your security team would need before allowing it. The <a href="/evaluate/">evaluation guide</a> has what to install, where the data goes, and the terms. Write to me, or post a session you found surprising in the GitHub discussion, with secrets and paths left out.</p>
       <p class="status">Open source under MIT. Pre-1.0. Session tracking covers Claude Code today.</p>
     </div>
   </section>
