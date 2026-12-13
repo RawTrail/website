@@ -69,6 +69,20 @@
     </div>
   </section>
 
+  <section class="wrap" id="bash-edit-diff">
+    <h2>After launch: a scratch git directory in /tmp</h2>
+    <div class="steps-text">
+      <p>In the second recorded session (launches 4 and 5, bypassPermissions), each <code>claude</code> process made a folder at <code>/private/tmp/claude-501/bash-edit-diff/&lt;id&gt;/</code> (<code>501</code> is the macOS user ID). It is laid out like a git directory: <code>HEAD</code>, <code>config</code>, <code>refs/</code>, <code>objects/</code>, <code>info/</code> and an <code>index</code>. In launch 4 the first file event there came 0.04 seconds after the transcript's first Bash tool call. The three launches of the first session (acceptEdits) also ran Bash tool calls and made no such folder; we don't know why.</p>
+      <ul class="plain">
+        <li><b>The git calls.</b> 84 git processes whose parent is <code>claude</code> itself, not a tool call, all run from the project folder with <code>--literal-pathspecs</code>: <code>status --porcelain=v2</code> (30), <code>write-tree</code> (16), <code>commit-tree &lt;tree&gt; -m snapshot</code> (15), <code>update-index --add --remove -z --stdin</code> (11), <code>diff-tree</code> (8) and <code>ls-files</code> (4). Each carries 39 <code>-c</code> settings: the 37 of the launch calls above, including <code>core.hooksPath=/dev/null</code>, plus <code>core.quotePath=false</code> and <code>core.safecrlf=false</code>.</li>
+        <li><b>What the file events show.</b> Their working directory is the project, but git's writes land in the scratch folder: objects, the index (renamed into place 18 times) and <code>index.lock</code> files. The recording has no environment variables, so how git is pointed there is not visible. RawTrail records paths, not contents, so what the objects hold is not in the recording either.</li>
+        <li><b>The deletes.</b> The <code>claude</code> process from launch 4 deleted 42 entries in its scratch folder 0.3 seconds before it exited, and git processes deleted 30 more along the way. That is 72 of the 257 delete events in the demo data. The launch 5 process was still running when the capture ended, so its cleanup is not recorded.</li>
+      </ul>
+      <p>Our reading of the folder name and the <code>-m snapshot</code> message: Claude Code snapshots the project around shell commands so it can show what they changed. That is not documented anywhere we found.</p>
+      <p>For detection rules, the pattern is narrow: git with <code>--literal-pathspecs</code> and those 39 settings, parent the signed <code>claude</code> binary, writing under <code>/private/tmp/claude-&lt;uid&gt;/bash-edit-diff/&lt;id&gt;/</code>, and that <code>claude</code> process deleting its own folder just before it exits. A delete there by any other process, or one not followed by the exit, is not explained by this recording. To look on your own Mac, run <code>ls /private/tmp/claude-$(id -u)/bash-edit-diff/</code> during a session; it may be empty, as it was in our acceptEdits session.</p>
+    </div>
+  </section>
+
   <section class="wrap">
     <h2>Check your own clones for settings.local.json</h2>
     <div class="steps-text">
@@ -95,7 +109,7 @@ docker compose -f docker-compose.demo.yml up</code></pre>
     <div class="steps-text">
       <ul class="plain">
         <li>One Mac, one Claude Code version (2.1.302), <code>claude -p</code> launches in one project. An interactive launch, another version, or a repo with a different layout may run a different set.</li>
-        <li>What these processes are for is our reading of the commands, not Anthropic's documentation.</li>
+        <li>What these processes and the scratch repository are for is our reading of the commands, not Anthropic's documentation.</li>
         <li>RawTrail records Claude Code sessions today; other agents are not covered yet.</li>
       </ul>
     </div>
