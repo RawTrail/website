@@ -78,10 +78,10 @@
     <h2>What it misses</h2>
     <div class="steps-text">
       <ul class="plain">
-        <li>Sessions are recognized for Claude Code only, by the markers it sets in the environment of the commands it runs. Codex and other agents are not tracked as sessions yet.</li>
+        <li>Sessions are recognized for Claude Code only, by the markers it sets in the environment of the commands it runs. Codex and other agents are not tracked as sessions.</li>
         <li>Apple Silicon and macOS 26 or later only. No Intel, no Linux or Windows endpoints.</li>
         <li>If the agent falls behind during a burst, such as a large build, it drops events and the host page shows Event capture as Degraded, with how many were dropped.</li>
-        <li>Overhead on a developer Mac over a working week is not measured yet. An idle single-laptop stack uses about 450 MB of memory.</li>
+        <li>Overhead on a developer Mac over a working week is not measured. An idle single-laptop stack uses about 450 MB of memory.</li>
         <li>Homebrew builds of credential tools such as <code>gh</code>, <code>kubectl</code> and <code>awscli</code> are not vendor-signed, so the credential guard does not see them as the file's own tool: an alert in detect mode, a blocked open in protect mode, until you exclude them by cdhash or path (<a href="https://github.com/RawTrail/RawTrail/issues/1585">#1585</a>). Start in detect mode.</li>
         <li>It is pre-1.0.</li>
       </ul>
