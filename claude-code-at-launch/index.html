@@ -69,6 +69,29 @@
     </div>
   </section>
 
+  <section class="wrap" id="keychain">
+    <h2>Who else reads Claude Code's Keychain item</h2>
+    <div class="steps-text">
+      <p>Claude Code keeps its login in a Keychain item named <code>Claude Code-credentials</code>. Testing Claude Code 2.1.185, Silverfort found that it creates the item by running <code>/usr/bin/security add-generic-password</code> with no access-control arguments, that "the trusted reader recorded on the item is <code>/usr/bin/security</code>", and that any process running as you can print the secret with <code>security find-generic-password -s "Claude Code-credentials" -a "$USER" -w</code>, with no prompt (<a href="https://www.silverfort.com/blog/skipping-the-lock-a-claude-code-cli-weakness-lets-any-macos-process-read-stored-credentials/">Silverfort, 28 July 2026</a>). Anthropic told Silverfort it does not consider this a vulnerability under its threat model and is tracking tighter access control on the item as a hardening step. We have not checked the item's access control in 2.1.302, the version recorded here; Claude Code reads it with the same command.</p>
+      <p>Since Claude Code makes this read on every launch, an alert on the command alone fires every time someone starts it. In the demo data, 7 launches of 2.1.302 (the five above and two from the credential guard demo session) ran <code>security find-generic-password ... -w</code> 28 times, 4 per launch: 21 for <code>"Claude Code-credentials"</code> and 7 for <code>"Claude Code"</code>. All 28 started within 0.53 seconds of the <code>claude</code> exec and before the launch's first tool call (1.78 to 10.27 seconds). In all 28 the parent is the <code>claude</code> binary, signed <code>com.anthropic.claude-code</code> by team <code>Q6L2SF6YDW</code>, and <code>security</code> itself is Apple's platform binary, signing ID <code>com.apple.security</code>. The read that goes through <code>/bin/sh -c</code> still has <code>claude</code> as its parent, because the shell becomes <code>security</code> by exec under the same process ID. No other process in the recording ran <code>security</code>.</p>
+      <p>RawTrail ships no rule for this read. Its <code>credential_keychain_dump</code> rule matches <code>dump-keychain</code> only, and its notes say <code>find-generic-password -w</code> was "left out for precision"; the vendored SigmaHQ Keychain rule matches <code>find-certificate</code>, <code>export</code>, <code>dump-keychain</code> and <code>login-keychain</code> (<a href="https://github.com/RawTrail/RawTrail/blob/main/docs/detection-rules.md#credential_keychain_dump">detection rules</a>). The credential guard watches files, not the Keychain. So what follows is a query you run on the recording, not a detection RawTrail ships.</p>
+      <p>It lists every exec of Apple's <code>security</code> binary that reads or writes a Claude Code item and whose parent is not the signed <code>claude</code> binary. It finds each exec's parent by process ID plus Endpoint Security's pidversion, so a reused process ID can't point at the wrong parent, and it checks signatures, not paths. On the demo data's raw events it prints nothing. Without the parent check it prints the 28 reads above.</p>
+      <pre><code>jq -n -c '[inputs | select(.event_type == "exec") | .payload] as $ex
+| ($ex | map({key: "\(.pid):\(.pidversion)", value: .}) | from_entries) as $by
+| $ex[]
+| select(.code_signing.signing_id == "com.apple.security"
+    and .code_signing.is_platform_binary == true
+    and any(.args[]; . == "find-generic-password" or . == "add-generic-password")
+    and any(.args[]; test("Claude Code")))
+| ($by["\(.ppid):\(.parent_pidversion)"] // {}) as $p
+| select(($p.code_signing.team_id // "") != "Q6L2SF6YDW"
+    or ($p.code_signing.signing_id // "") != "com.anthropic.claude-code")
+| {pid, args, parent: ($p.path // "not in the recording")}' alex-mbp.jsonl</code></pre>
+      <p>The parent check trusts anything <code>claude</code> runs directly. A tool call or an injected command whose shell execs <code>security</code> in place would also have <code>claude</code> as its parent and pass. The second thing to look at is timing: in this recording every read by <code>claude</code> came before the first tool call, and a read after it is outside this baseline. These sessions are short, so they don't show whether Claude Code reads the item again later in a long one.</p>
+      <p>Other limits. The query misses <code>security -i</code>, which takes its commands on stdin. A parent that started before the recording shows as "not in the recording", a false alarm. Endpoint Security has no event for Keychain reads, so a read made through the Security framework, with no <code>security</code> exec, is invisible to this query and to any exec-based one. And the baseline is 7 launches of one version on one Mac; an update can change it.</p>
+    </div>
+  </section>
+
   <section class="wrap" id="bash-edit-diff">
     <h2>After launch: a scratch git directory in /tmp</h2>
     <div class="steps-text">
