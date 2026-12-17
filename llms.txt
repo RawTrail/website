@@ -1,0 +1,22 @@
+# RawTrail
+
+> RawTrail is an open-source (MIT) macOS tool that records what an AI coding agent such as Claude Code actually does on a Mac: the processes, file changes and network connections, tied to the agent session and prompt behind them. It is self-hosted, so the data stays on your server. It is also an endpoint detection and response (EDR) system for macOS. Pre-1.0; session tracking covers Claude Code. The Mac agent requires macOS 26 or later on Apple Silicon.
+
+Agent transcripts show what the agent reported. RawTrail records what the Mac ran, using Apple's Endpoint Security for processes and file opens and a network extension for connections, so the two can be checked against each other. An alert fires when an SSH key or cloud credentials are opened by anything but that file's own tool (such as `ssh` for a key), and protect mode blocks the open.
+
+RawTrail is an independent project by Victor Lyuboslavsky, not affiliated with or endorsed by Anthropic. Claude Code is a product of Anthropic. Contact: hello@rawtrail.io or a GitHub issue.
+
+## Pages
+
+- [Home](https://rawtrail.io/): what RawTrail records, how it works (record, collect, review), and the demo session where 3 reported tool calls became 21 recorded processes and an install script tried to open an SSH deploy key.
+- [How to monitor Claude Code on a Mac](https://rawtrail.io/monitor-claude-code/): five ways to get a record of what Claude Code does (hooks, OpenTelemetry export, Anthropic's Compliance API, the endpoint tool you already run, and RawTrail), what each one sees and misses, and which to start with.
+- [What Claude Code runs before its first tool call](https://rawtrail.io/claude-code-at-launch/): recorded Claude Code launches, the processes it starts before any tool call, who reads its Keychain item, its scratch git directory in /tmp, and how to replay the data yourself.
+- [Evaluate RawTrail on your team's Macs](https://rawtrail.io/evaluate/): a guide for security teams trying RawTrail on 1 to 5 developer Macs: what to install, what it records and misses, whether someone can switch it off, where the data goes, and the design partner terms.
+- [Black Hat Europe 2026 Arsenal](https://rawtrail.io/arsenal/): the demo in Docker, the 3-minute video, and how it works and what it misses.
+
+## Source and docs
+
+- [GitHub repository and README](https://github.com/RawTrail/RawTrail#readme): getting started (watch your own agent, the demo, deploying on your Macs) and how it works.
+- [Documentation](https://github.com/RawTrail/RawTrail/tree/main/docs)
+- [Releases](https://github.com/RawTrail/RawTrail/releases): signed releases.
+- [Security policy](https://github.com/RawTrail/RawTrail/blob/main/SECURITY.md)
