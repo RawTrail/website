@@ -9,6 +9,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="https://rawtrail.io/claude-code-at-launch/">
+<link rel="describedby" href="/llms.txt" type="text/markdown">
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 <meta property="og:type" content="article">
@@ -89,6 +90,19 @@
 | {pid, args, parent: ($p.path // "not in the recording")}' alex-mbp.jsonl</code></pre>
       <p>The parent check trusts anything <code>claude</code> runs directly. A tool call or an injected command whose shell execs <code>security</code> in place would also have <code>claude</code> as its parent and pass. The second thing to look at is timing: in this recording every read by <code>claude</code> came before the first tool call, and a read after it is outside this baseline. These sessions are short, so they don't show whether Claude Code reads the item again later in a long one.</p>
       <p>Other limits. The query misses <code>security -i</code>, which takes its commands on stdin. A parent that started before the recording shows as "not in the recording", a false alarm. Endpoint Security has no event for Keychain reads, so a read made through the Security framework, with no <code>security</code> exec, is invisible to this query and to any exec-based one. And the baseline is 7 launches of one version on one Mac; an update can change it.</p>
+    </div>
+  </section>
+
+  <section class="wrap" id="network">
+    <h2>Where Claude Code itself connects</h2>
+    <div class="steps-text">
+      <p>The demo data has 22 outbound connection events from the network extension. 15 of them come from the 7 <code>claude</code> 2.1.302 launches, and they go to two addresses only, both TCP port 443. The demo data replaces real addresses with documentation-range ones (<code>198.51.100.x</code>), so the names come from the DNS answers it recorded. Each name was resolved in two launches; the other launches are matched by address.</p>
+      <ul class="plain">
+        <li><b><code>api.anthropic.com</code></b> and <b><code>mcp-proxy.anthropic.com</code></b> both resolved to the first address in the demo data, so the recording can't say which of the two got the connections. Anthropic lists <code>api.anthropic.com</code> for API requests, feature flags and telemetry, and <code>mcp-proxy.anthropic.com</code> for claude.ai MCP connectors, on by default for claude.ai logins (off with <code>ENABLE_CLAUDEAI_MCP_SERVERS=false</code> or <code>disableClaudeAiConnectors</code>). Every launch connected to this address 10 to 12 times, the first within 0.46 seconds of the process's exec and before its first tool call (1.78 seconds at the earliest).</li>
+        <li><b><code>http-intake.logs.us5.datadoghq.com</code></b> resolved to the second address. Every launch connected to it once, 7.39 to 15.55 seconds in. Anthropic lists it as optional operational telemetry, sent only when you use the Anthropic API or an LLM gateway, and off with <code>DISABLE_TELEMETRY</code>, <code>DO_NOT_TRACK</code> or <code>CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC</code>.</li>
+      </ul>
+      <p>All three names are in the network access requirements table of Anthropic's <a href="https://code.claude.com/docs/en/network-config">network configuration</a> page (read 17 December 2026), which marks the Datadog hosts optional. The table also lists <code>browser-intake-us5-datadoghq.com</code> for error reports, used only when a server-side rollout gate turns them on; no launch here reached it. The traffic the tasks needed, <code>registry.npmjs.org</code> and the Open-Meteo weather API, came from <code>node</code> processes under the tool calls' shells, not from <code>claude</code>.</p>
+      <p>If you write an egress allowlist, allow <code>api.anthropic.com</code> by name; the addresses here are placeholders. If you alert on <code>claude</code> connections (signing ID <code>com.anthropic.claude-code</code>, team <code>Q6L2SF6YDW</code> in all 7 launches), expect destinations these tasks never used: WebFetch, HTTP MCP servers you configure, and updates may connect from <code>claude</code> itself. RawTrail records hosts, ports and timing, not what was sent, and the baseline is 7 launches of one version on one Mac.</p>
     </div>
   </section>
 
