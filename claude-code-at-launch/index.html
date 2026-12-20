@@ -91,6 +91,42 @@
 | {pid, args, parent: ($p.path // "not in the recording")}' alex-mbp.jsonl</code></pre>
       <p>The parent check trusts anything <code>claude</code> runs directly. A tool call or an injected command whose shell execs <code>security</code> in place would also have <code>claude</code> as its parent and pass. The second thing to look at is timing: in this recording every read by <code>claude</code> came before the first tool call, and a read after it is outside this baseline. These sessions are short, so they don't show whether Claude Code reads the item again later in a long one.</p>
       <p>Other limits. The query misses <code>security -i</code>, which takes its commands on stdin. A parent that started before the recording shows as "not in the recording", a false alarm. Endpoint Security has no event for Keychain reads, so a read made through the Security framework, with no <code>security</code> exec, is invisible to this query and to any exec-based one. And the baseline is 7 launches of one version on one Mac; an update can change it.</p>
+      <p id="keychain-sigma">The same check as a Sigma rule, for a macOS process-creation source (<code>Image</code>, <code>CommandLine</code>, <code>ParentImage</code>). Those fields carry no code signature, so the parent check is by path and weaker than the query. It trusts a file directly in <code>~/.local/share/claude/versions/</code> named like a version number, where the native installer put <code>claude</code> in this recording (<code>/Users/alex/.local/share/claude/versions/2.1.302</code>), and anything running as you can create one there. If you installed Claude Code with npm, <code>claude</code> runs as <code>node</code>, and a path filter can't tell it from the Vite kit's <code>node</code> parent; we recorded only the native install. The filter also assumes <code>ParentImage</code> is the resolved path, not the <code>~/.local/bin/claude</code> symlink. It matches reads only, and misses <code>security dump-keychain</code>, which dumps every item without naming one. The limits above apply too: a command Claude Code runs through <code>sh -c</code> that becomes <code>security</code> in place has <code>claude</code> as its parent and passes.</p>
+      <pre><code>title: Claude Code Keychain Item Read by a Process Other Than Claude Code
+id: 929b2fe9-355c-48dc-8c98-f02dbe8bfb15
+status: experimental
+description: |
+    Apple's security tool reading a Claude Code Keychain item ("Claude Code-credentials", "Claude Code")
+    with a parent other than Claude Code's native binary. Claude Code read these items itself at each of
+    7 recorded launches of 2.1.302, so only the parent tells a routine read from a theft.
+references:
+    - https://rawtrail.io/claude-code-at-launch/#keychain
+    - https://lupovis.io/blog/vite-sw-rpc-backdoor-claude-codex-antigravity
+    - https://www.silverfort.com/blog/skipping-the-lock-a-claude-code-cli-weakness-lets-any-macos-process-read-stored-credentials/
+author: RawTrail
+date: 2026-12-20
+tags:
+    - attack.credential-access
+    - attack.t1555.001
+logsource:
+    category: process_creation
+    product: macos
+detection:
+    selection_tool:
+        Image|endswith: '/security'
+        CommandLine|contains: 'find-generic-password'
+    selection_item:
+        CommandLine|contains: 'Claude Code'
+    filter_main_claude_native:
+        ParentImage|re: '^/Users/[^/]+/\.local/share/claude/versions/[0-9][0-9.]*$'
+    condition: all of selection_* and not 1 of filter_main_*
+falsepositives:
+    - Claude Code not installed with the native installer (npm runs it as node, Homebrew from its own folder); expect an alert at every launch
+    - A home folder outside /Users
+    - A source that reports the symlink (~/.local/bin/claude) as ParentImage instead of the resolved path
+    - A user or script reading the item by hand
+level: medium</code></pre>
+      <p>Tested 20 December 2026 with sigma-cli 1.0.6 (pySigma 0.11.23). <code>sigma check</code> reports no issues. We converted the rule with its SQLite backend and ran it on a table of the demo data's exec events, with each parent found by process ID and pidversion and <code>REGEXP</code> done by Python's <code>re</code>. With the filter it returns nothing; without it, the 28 reads above. With the filter on, it flags three test rows: parent <code>/opt/homebrew/bin/node</code>, a copy of <code>security</code> run from <code>/tmp</code>, and a parent at <code>~/.local/share/claude/versions/2.1.302/evil</code>. That shows the filter matches the one parent path we recorded, not that it catches every theft. Check your backend's field names before you deploy it.</p>
     </div>
   </section>
 
